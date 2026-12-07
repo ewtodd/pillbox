@@ -11,7 +11,7 @@ __pillbox_precmd() {
         took=$(( (${EPOCHREALTIME/[.,]/} - __pillbox_start) / 1000 ))
         __pillbox_start=
     fi
-    __pillbox_ps1=$__pillbox_newline$("$__pillbox_bin" prompt --status "$status" --duration "$took")
+    __pillbox_ps1=$__pillbox_newline$("$__pillbox_bin" prompt --duration "$took")
     __pillbox_newline=$'\n'
     # Hand the status on to any hook after this one (kitty reports it).
     return "$status"

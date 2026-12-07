@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,30 +17,57 @@ func TestParseStatus(t *testing.T) {
 		"# branch.head main",
 		"# branch.upstream origin/main",
 		"# branch.ab +2 -1",
+		"# stash 3",
 		"1 .M N... 100644 100644 100644 aaa bbb a.go",
 		"1 M. N... 100644 100644 100644 aaa bbb b.go",
+		"1 .D N... 100644 100644 000000 aaa bbb c.go",
+		"1 D. N... 100644 000000 000000 aaa bbb d.go",
+		"1 MD N... 100644 100644 000000 aaa bbb e.go",
+		"1 .A N... 000000 000000 100644 aaa bbb f.go",
 		"2 R. N... 100644 100644 100644 aaa bbb R100 new.go", "old.go",
-		"u UU N... 100644 100644 100644 100644 aaa bbb ccc c.go",
+		"2 RM N... 100644 100644 100644 aaa bbb R100 new2.go", "old2.go",
+		"u UU N... 100644 100644 100644 100644 aaa bbb ccc g.go",
 		"? notes.txt",
 	))
 	want := gitState{branch: "main", oid: "0123456789abcdef", upstream: true, ahead: 2, behind: 1,
-		staged: 2, changed: 1, untracked: 1, conflicted: 1}
+		conflicted: 1, stashed: 3, deleted: 3, renamed: 2, modified: 3, staged: 2, untracked: 1}
 	if *g != want {
 		t.Fatalf("got %+v, want %+v", *g, want)
 	}
-	if p := g.pill(); p.text != " main ↑2 ↓1  ~1 ?1 !1  2" || p.bg != yellow {
-		t.Fatalf("pill = %+v", p)
+	wantPills := []pill{
+		{yellow, " main ↑2 ↓1"},
+		{red, "=1 $3 ✘3 »2 !3 +2 ?1"},
+	}
+	if ps := g.pills(); !slices.Equal(ps, wantPills) {
+		t.Fatalf("pills = %+v, want %+v", ps, wantPills)
 	}
 }
 
-func TestParseStatusCleanAndDetached(t *testing.T) {
-	g := parseStatus(status("# branch.oid 0123456789abcdef", "# branch.head (detached)"))
-	if p := g.pill(); p.text != " 0123456" || p.bg != green {
-		t.Fatalf("pill = %+v", p)
-	}
-	g = parseStatus(status("# branch.oid abc", "# branch.head main", "# branch.upstream o/main", "# branch.ab +0 -0"))
-	if p := g.pill(); p.text != " main ≡" || p.bg != green {
-		t.Fatalf("pill = %+v", p)
+func TestGitPills(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		g    *gitState
+		want []pill
+	}{
+		{"detached, clean",
+			parseStatus(status("# branch.oid 0123456789abcdef", "# branch.head (detached)")),
+			[]pill{{green, " 0123456"}}},
+		{"in sync",
+			&gitState{branch: "main", upstream: true},
+			[]pill{{green, " main ≡"}}},
+		{"ahead, untracked",
+			&gitState{branch: "main", upstream: true, ahead: 1, untracked: 2},
+			[]pill{{cyan, " main ↑1"}, {red, "?2"}}},
+		{"behind, a stash",
+			&gitState{branch: "main", upstream: true, behind: 4, stashed: 1},
+			[]pill{{gray, " main ↓4"}, {red, "$1"}}},
+		{"timed out",
+			&gitState{branch: "main", partial: true},
+			[]pill{{gray, " main …"}}},
+	} {
+		if got := c.g.pills(); !slices.Equal(got, c.want) {
+			t.Errorf("%s: pills = %+v, want %+v", c.name, got, c.want)
+		}
 	}
 }
 
@@ -57,7 +85,7 @@ func TestFormatDuration(t *testing.T) {
 }
 
 func TestRenderEnds(t *testing.T) {
-	out := render([]pill{{yellow, "me"}, {red, " 1"}})
+	out := render([]pill{{yellow, "me"}, {red, "?1"}})
 	if !strings.HasPrefix(out, "\001\033[33;49m\002"+capLeft) {
 		t.Errorf("left cap: %q", out)
 	}

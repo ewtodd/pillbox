@@ -1,5 +1,5 @@
 // Command pillbox prints a bash prompt drawn as a row of coloured pills: user,
-// folder, git state, how long the last command took and whether it failed.
+// folder, git state and how long the last command took.
 //
 // It never lists or stats the working directory. The only filesystem access is
 // git, run with a timeout, so a slow or hung mount cannot stall the prompt.
@@ -63,17 +63,16 @@ func main() {
 		fmt.Print(strings.ReplaceAll(bashInit, "@pillbox@", quoted))
 	case len(os.Args) >= 2 && os.Args[1] == "prompt":
 		fs := flag.NewFlagSet("prompt", flag.ExitOnError)
-		status := fs.Int("status", 0, "exit status of the last command")
 		took := fs.Int64("duration", 0, "how long the last command ran, in milliseconds")
 		fs.Parse(os.Args[2:])
-		fmt.Print(render(pills(*status, time.Duration(*took)*time.Millisecond)))
+		fmt.Print(render(pills(time.Duration(*took) * time.Millisecond)))
 	default:
-		fmt.Fprintln(os.Stderr, "usage: pillbox init bash | pillbox prompt [--status N] [--duration MS]")
+		fmt.Fprintln(os.Stderr, "usage: pillbox init bash | pillbox prompt [--duration MS]")
 		os.Exit(2)
 	}
 }
 
-func pills(status int, took time.Duration) []pill {
+func pills(took time.Duration) []pill {
 	pwd := os.Getenv("PWD")
 	if pwd == "" {
 		pwd, _ = os.Getwd()
@@ -83,13 +82,10 @@ func pills(status int, took time.Duration) []pill {
 		{magenta, " " + folder(pwd, os.Getenv("HOME"))},
 	}
 	if g := gitStatus(pwd); g != nil {
-		ps = append(ps, g.pill())
+		ps = append(ps, g.pills()...)
 	}
 	if took >= slowCommand {
 		ps = append(ps, pill{blue, " " + formatDuration(took)})
-	}
-	if status != 0 {
-		ps = append(ps, pill{red, " " + strconv.Itoa(status)})
 	}
 	return ps
 }
@@ -174,16 +170,20 @@ func formatDuration(d time.Duration) string {
 }
 
 type gitState struct {
-	branch, oid                            string
-	upstream                               bool
-	ahead, behind                          int
-	staged, changed, untracked, conflicted int
-	partial                                bool // status timed out: only the branch is known
+	branch, oid   string
+	upstream      bool
+	ahead, behind int
+	partial       bool // status timed out: only the branch is known
+
+	// Counted as starship counts them: a file can be in more than one
+	// (staged and then modified again, say); a staged deletion counts as
+	// deleted, not staged.
+	conflicted, stashed, deleted, renamed, modified, staged, untracked int
 }
 
 // gitStatus returns nil outside a repository or when git cannot answer in time.
 func gitStatus(dir string) *gitState {
-	out, err := git(dir, statusTimeout, "status", "--porcelain=v2", "--branch", "-z")
+	out, err := git(dir, statusTimeout, "status", "--porcelain=v2", "--branch", "--show-stash", "-z")
 	if err == nil {
 		return parseStatus(out)
 	}
@@ -210,7 +210,7 @@ func git(dir string, timeout time.Duration, args ...string) ([]byte, error) {
 	return out, err
 }
 
-// parseStatus reads `git status --porcelain=v2 --branch -z` output.
+// parseStatus reads `git status --porcelain=v2 --branch --show-stash -z` output.
 func parseStatus(out []byte) *gitState {
 	g := &gitState{}
 	fields := bytes.Split(out, []byte{0})
@@ -225,18 +225,26 @@ func parseStatus(out []byte) *gitState {
 			g.upstream = true
 		case strings.HasPrefix(f, "# branch.ab "):
 			fmt.Sscanf(strings.TrimPrefix(f, "# branch.ab "), "+%d -%d", &g.ahead, &g.behind)
+		case strings.HasPrefix(f, "# stash "):
+			g.stashed, _ = strconv.Atoi(strings.TrimPrefix(f, "# stash "))
 		case strings.HasPrefix(f, "? "):
 			g.untracked++
 		case strings.HasPrefix(f, "u "):
 			g.conflicted++
 		case len(f) > 3 && (f[0] == '1' || f[0] == '2') && f[1] == ' ':
-			if f[2] != '.' {
+			// XY: the index's state, then the working tree's.
+			x, y := f[2], f[3]
+			if x == 'D' || y == 'D' {
+				g.deleted++
+			}
+			if y == 'M' || y == 'T' || y == 'A' { // A here: git add -N
+				g.modified++
+			}
+			if x == 'M' || x == 'T' || x == 'A' {
 				g.staged++
 			}
-			if f[3] != '.' {
-				g.changed++
-			}
 			if f[0] == '2' {
+				g.renamed++
 				i++ // a rename's original path is the next field
 			}
 		}
@@ -247,10 +255,13 @@ func parseStatus(out []byte) *gitState {
 	return g
 }
 
-func (g *gitState) pill() pill {
+// pills returns the branch pill, coloured by how it stands against its
+// upstream, followed by a red pill for the working tree when there is
+// anything in it, using starship's symbols.
+func (g *gitState) pills() []pill {
 	text := " " + g.branch
 	if g.partial {
-		return pill{gray, text + " …"}
+		return []pill{{gray, text + " …"}}
 	}
 	switch {
 	case !g.upstream:
@@ -264,32 +275,36 @@ func (g *gitState) pill() pill {
 			text += fmt.Sprintf(" ↓%d", g.behind)
 		}
 	}
-	var work []string
-	for _, c := range []struct {
-		sym string
-		n   int
-	}{{"~", g.changed}, {"?", g.untracked}, {"!", g.conflicted}} {
-		if c.n > 0 {
-			work = append(work, c.sym+strconv.Itoa(c.n))
-		}
-	}
-	if len(work) > 0 {
-		text += "  " + strings.Join(work, " ")
-	}
-	if g.staged > 0 {
-		text += "  " + strconv.Itoa(g.staged)
-	}
-
 	bg := green
 	switch {
-	case len(work) > 0 || g.staged > 0:
-		bg = yellow
 	case g.ahead > 0 && g.behind > 0:
-		bg = red
+		bg = yellow
 	case g.ahead > 0:
 		bg = cyan
 	case g.behind > 0:
 		bg = gray
 	}
-	return pill{bg, text}
+	ps := []pill{{bg, text}}
+
+	var marks []string
+	for _, c := range []struct {
+		sym string
+		n   int
+	}{
+		{"=", g.conflicted},
+		{"$", g.stashed},
+		{"✘", g.deleted},
+		{"»", g.renamed},
+		{"!", g.modified},
+		{"+", g.staged},
+		{"?", g.untracked},
+	} {
+		if c.n > 0 {
+			marks = append(marks, c.sym+strconv.Itoa(c.n))
+		}
+	}
+	if len(marks) > 0 {
+		ps = append(ps, pill{red, strings.Join(marks, " ")})
+	}
+	return ps
 }

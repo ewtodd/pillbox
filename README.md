@@ -3,18 +3,30 @@
 A bash prompt drawn as a row of coloured pills:
 
 ```
-( user > 🗀 folder >  main ≡ 📝 ~1 > ⏳ 4.2s > ✗ 1 )
+( user > 🗀 folder >  main ≡ > !1 ?2 > ⏳ 4.2s )
 ```
 
 - **user**: `user@host` over SSH.
 - **folder**: the current folder's name, `~` at home.
-- **git**: branch; `≡` in sync with upstream, `↑n` ahead, `↓n` behind;
-  `~` changed, `?` untracked, `!` conflicted files, and the staged count.
-  Green when clean, yellow with changes, cyan ahead, gray behind, red diverged.
+- **git**: branch; `≡` in sync with upstream, `↑n` ahead, `↓n` behind.
+  Green in sync (or with no upstream), cyan ahead, gray behind, yellow diverged.
   If `git status` takes longer than 300 ms it is killed and the pill shows
   just the branch, in gray, with `…`.
+- **git status**: a red pill, shown only when there is something to report,
+  counting files with starship's symbols:
+
+  | | |
+  |---|---|
+  | `=` | conflicted |
+  | `$` | stash entries |
+  | `✘` | deleted (staged or not) |
+  | `»` | renamed |
+  | `!` | modified, not staged |
+  | `+` | staged |
+  | `?` | untracked |
+
+  A file can count twice: one modified after staging is both `+` and `!`.
 - **duration**: shown when the last command ran for 2 s or more.
-- **status**: shown when the last command failed, with its exit code.
 
 The last pill gets the rounded end, whichever it is. Colours are the
 terminal's own palette slots (red, green, …), so the prompt follows the
