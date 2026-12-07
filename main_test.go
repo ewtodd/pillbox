@@ -36,7 +36,7 @@ func TestParseStatus(t *testing.T) {
 	}
 	wantPills := []pill{
 		{yellow, " main ↑2 ↓1"},
-		{red, "=1 $3 ✘3 »2 !3 +2 ?1"},
+		{red, "=$✘»!+?"},
 	}
 	if ps := g.pills(); !slices.Equal(ps, wantPills) {
 		t.Fatalf("pills = %+v, want %+v", ps, wantPills)
@@ -57,10 +57,10 @@ func TestGitPills(t *testing.T) {
 			[]pill{{green, " main ≡"}}},
 		{"ahead, untracked",
 			&gitState{branch: "main", upstream: true, ahead: 1, untracked: 2},
-			[]pill{{cyan, " main ↑1"}, {red, "?2"}}},
+			[]pill{{cyan, " main ↑1"}, {red, "?"}}},
 		{"behind, a stash",
 			&gitState{branch: "main", upstream: true, behind: 4, stashed: 1},
-			[]pill{{gray, " main ↓4"}, {red, "$1"}}},
+			[]pill{{gray, " main ↓4"}, {red, "$"}}},
 		{"timed out",
 			&gitState{branch: "main", partial: true},
 			[]pill{{gray, " main …"}}},
@@ -85,7 +85,7 @@ func TestFormatDuration(t *testing.T) {
 }
 
 func TestRenderEnds(t *testing.T) {
-	out := render([]pill{{yellow, "me"}, {red, "?1"}})
+	out := render([]pill{{yellow, "me"}, {red, "?"}})
 	if !strings.HasPrefix(out, "\001\033[33;49m\002"+capLeft) {
 		t.Errorf("left cap: %q", out)
 	}

@@ -3,7 +3,7 @@
 A bash prompt drawn as a row of coloured pills:
 
 ```
-( user > 🗀 folder >  main ≡ > !1 ?2 > ⏳ 4.2s )
+( user > 🗀 folder >  main ≡ > !? > ⏳ 4.2s )
 ```
 
 - **user**: `user@host` over SSH.
@@ -13,7 +13,7 @@ A bash prompt drawn as a row of coloured pills:
   If `git status` takes longer than 300 ms it is killed and the pill shows
   just the branch, in gray, with `…`.
 - **git status**: a red pill, shown only when there is something to report,
-  counting files with starship's symbols:
+  with starship's symbols, run together as starship shows them (`!?`):
 
   | | |
   |---|---|
@@ -25,7 +25,7 @@ A bash prompt drawn as a row of coloured pills:
   | `+` | staged |
   | `?` | untracked |
 
-  A file can count twice: one modified after staging is both `+` and `!`.
+  A file can show under two: one modified after staging gives both `+` and `!`.
 - **duration**: shown when the last command ran for 2 s or more.
 
 The last pill gets the rounded end, whichever it is. Colours are the

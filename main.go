@@ -286,7 +286,7 @@ func (g *gitState) pills() []pill {
 	}
 	ps := []pill{{bg, text}}
 
-	var marks []string
+	marks := ""
 	for _, c := range []struct {
 		sym string
 		n   int
@@ -300,11 +300,11 @@ func (g *gitState) pills() []pill {
 		{"?", g.untracked},
 	} {
 		if c.n > 0 {
-			marks = append(marks, c.sym+strconv.Itoa(c.n))
+			marks += c.sym
 		}
 	}
-	if len(marks) > 0 {
-		ps = append(ps, pill{red, strings.Join(marks, " ")})
+	if marks != "" {
+		ps = append(ps, pill{red, marks})
 	}
 	return ps
 }
