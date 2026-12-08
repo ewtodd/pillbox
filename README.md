@@ -7,7 +7,8 @@ A bash prompt drawn as a row of coloured pills:
 ```
 
 - **user**: `user@host` over SSH.
-- **folder**: the current folder's name, `~` at home.
+- **folder**: the current folder's name, `~` at home, with a padlock when you
+  cannot write to it (no permission, or a read-only filesystem).
 - **git**: branch; `≡` in sync with upstream, `↑n` ahead, `↓n` behind.
   Green in sync (or with no upstream), cyan ahead, gray behind, yellow diverged.
   If `git status` takes longer than 300 ms it is killed and the pill shows
@@ -38,7 +39,8 @@ Prompts that detect project languages read, and often stat, every entry of
 the working directory on each prompt. If that directory holds a network mount
 whose server has gone away, the stat blocks and the prompt never appears.
 pillbox never reads the working directory: the only filesystem access is
-`git status`, with a timeout.
+`git status` and a write check (`access(2)`) on the folder itself, each with a
+timeout.
 
 ## Install
 

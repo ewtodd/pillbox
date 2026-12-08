@@ -1,8 +1,9 @@
 // Command pillbox prints a bash prompt drawn as a row of coloured pills: user,
 // folder, git state and how long the last command took.
 //
-// It never lists or stats the working directory. The only filesystem access is
-// git, run with a timeout, so a slow or hung mount cannot stall the prompt.
+// It never lists the working directory or stats what is in it. The only
+// filesystem access is git and a write check on the folder itself, each with a
+// timeout, so a slow or hung mount cannot stall the prompt.
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -44,6 +46,7 @@ const (
 	slowCommand   = 2 * time.Second
 	statusTimeout = 300 * time.Millisecond
 	branchTimeout = 100 * time.Millisecond
+	accessTimeout = 100 * time.Millisecond
 )
 
 type pill struct {
@@ -79,7 +82,7 @@ func pills(took time.Duration) []pill {
 	}
 	ps := []pill{
 		{yellow, user()},
-		{magenta, " " + folder(pwd, os.Getenv("HOME"))},
+		{magenta, " " + folder(pwd, os.Getenv("HOME")) + lock(pwd)},
 	}
 	if g := gitStatus(pwd); g != nil {
 		ps = append(ps, g.pills()...)
@@ -109,6 +112,25 @@ func folder(pwd, home string) string {
 		return "/"
 	}
 	return filepath.Base(pwd)
+}
+
+// lock returns a padlock to follow the folder's name when the folder cannot be
+// written to, as starship shows one: no permission, or a read-only filesystem.
+// access(2) looks at the folder alone, never at what is in it, and is given up
+// on after a timeout, leaving the goroutine behind, so a hung mount shows no
+// lock rather than stalling the prompt.
+func lock(dir string) string {
+	const wOK = 2 // W_OK in <unistd.h>
+	done := make(chan error, 1)
+	go func() { done <- syscall.Access(dir, wOK) }()
+	select {
+	case err := <-done:
+		if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EROFS) {
+			return " " // nf-fa-lock
+		}
+	case <-time.After(accessTimeout):
+	}
+	return ""
 }
 
 // render joins the pills with arrows, rounding off both ends of the row.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -94,5 +96,25 @@ func TestRenderEnds(t *testing.T) {
 	}
 	if strings.Contains(render([]pill{{yellow, "a\033[2Jb"}}), "\033[2J") {
 		t.Error("control characters in text must not reach the terminal")
+	}
+}
+
+func TestLock(t *testing.T) {
+	dir := t.TempDir()
+	if got := lock(dir); got != "" {
+		t.Errorf("writable folder: lock = %q, want none", got)
+	}
+	if got := lock(filepath.Join(dir, "gone")); got != "" {
+		t.Errorf("missing folder: lock = %q, want none", got)
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0o755) // so TempDir's cleanup can remove it
+	if got := lock(dir); got != " " {
+		t.Errorf("read-only folder: lock = %q, want the padlock", got)
 	}
 }
