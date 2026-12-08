@@ -18,8 +18,10 @@ __pillbox_precmd() {
 }
 
 # PS0 is expanded by the shell itself just before a command runs, so this
-# records the start time (in microseconds) without forking. It prints nothing.
-PS0='${__pillbox_start:0:$((__pillbox_start=${EPOCHREALTIME/[.,]/}, 0))}'"${PS0-}"
+# records the start time (in microseconds) without forking, then leaves a
+# blank line between the pills and the command's output. Bash shows no PS0 for
+# an empty line, so pressing Enter alone still gives one blank line.
+PS0='${__pillbox_start:0:$((__pillbox_start=${EPOCHREALTIME/[.,]/}, 0))}'$'\n'"${PS0-}"
 
 # First, so it sees the command's real $?.
 if [[ ${PROMPT_COMMAND@a} == *a* ]]; then
