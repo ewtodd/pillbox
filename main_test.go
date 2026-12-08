@@ -118,3 +118,21 @@ func TestLock(t *testing.T) {
 		t.Errorf("read-only folder: lock = %q, want the padlock", got)
 	}
 }
+
+func TestNixShell(t *testing.T) {
+	for _, c := range []struct {
+		inShell, name, want string
+	}{
+		{"", "pillbox-dev-env", ""},
+		{"impure", "nix-shell-env", ""},
+		{"impure", "shell", ""},
+		{"pure", "pillbox-dev-env", " pillbox-dev"},
+		{"impure", "hello-2.12.1", " hello-2.12.1"},
+	} {
+		t.Setenv("IN_NIX_SHELL", c.inShell)
+		t.Setenv("name", c.name)
+		if got := nixShell(); got != c.want {
+			t.Errorf("IN_NIX_SHELL=%q name=%q: got %q, want %q", c.inShell, c.name, got, c.want)
+		}
+	}
+}

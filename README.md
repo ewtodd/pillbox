@@ -6,6 +6,9 @@ A bash prompt drawn as a row of coloured pills:
 ( user > 🗀 folder >  main ≡ > !? > ⏳ 4.2s )
 ```
 
+- **nix**: first, in blue, inside `nix develop` or `nix-shell`, with the
+  shell's name when it has its own (mkShell's `name`). `nix shell` sets
+  nothing to tell it by, so it goes unmarked.
 - **user**: `user@host` over SSH.
 - **folder**: the current folder's name, `~` at home, with a padlock when you
   cannot write to it (no permission, or a read-only filesystem).

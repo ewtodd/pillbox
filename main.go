@@ -84,6 +84,9 @@ func pills(took time.Duration) []pill {
 		{yellow, user()},
 		{magenta, " " + folder(pwd, os.Getenv("HOME")) + lock(pwd)},
 	}
+	if n := nixShell(); n != "" {
+		ps = append([]pill{{blue, n}}, ps...)
+	}
 	if g := gitStatus(pwd); g != nil {
 		ps = append(ps, g.pills()...)
 	}
@@ -91,6 +94,24 @@ func pills(took time.Duration) []pill {
 		ps = append(ps, pill{blue, " " + formatDuration(took)})
 	}
 	return ps
+}
+
+// nixShell returns the nix pill's text inside nix-shell or nix develop, which
+// set IN_NIX_SHELL, and "" elsewhere. `nix shell` sets nothing to tell it by,
+// and PATH is no guide: it can hold store paths outside any nix shell.
+func nixShell() string {
+	if os.Getenv("IN_NIX_SHELL") == "" {
+		return ""
+	}
+	text := "" // nf-linux-nixos
+	// The shell's own name, less the -env nix develop adds. The defaults,
+	// mkShell's nix-shell and nix-shell -p's shell, say nothing.
+	switch name := strings.TrimSuffix(os.Getenv("name"), "-env"); name {
+	case "", "nix-shell", "shell":
+	default:
+		text += " " + name
+	}
+	return text
 }
 
 func user() string {
