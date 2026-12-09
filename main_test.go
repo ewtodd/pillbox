@@ -124,8 +124,8 @@ func TestNixShell(t *testing.T) {
 		inShell, name, want string
 	}{
 		{"", "pillbox-dev-env", ""},
-		{"impure", "nix-shell-env", ""},
-		{"impure", "shell", ""},
+		{"impure", "nix-shell-env", " "},
+		{"impure", "shell", " "},
 		{"pure", "pillbox-dev-env", " pillbox-dev"},
 		{"impure", "hello-2.12.1", " hello-2.12.1"},
 	} {

@@ -1,6 +1,16 @@
 # pillbox's bash hooks; load with: eval "$(pillbox init bash)"
 __pillbox_bin=@pillbox@
-__pillbox_newline=
+# Every prompt but a new terminal's first starts with a blank line. A shell
+# started from a pillbox shell (nix develop, bash) is not at the top: its first
+# prompt follows the output of the command that started it, so it gets one too.
+# SHLVL cannot tell the two apart, as a desktop session can hand terminals a
+# SHLVL above 1, so pillbox shells mark their children instead.
+if [[ -n ${PILLBOX_SHELL-} ]]; then
+    __pillbox_newline=$'\n'
+else
+    __pillbox_newline=
+fi
+export PILLBOX_SHELL=1
 # Set but empty, never unset: bash skips the arithmetic in PS0's
 # ${var:offset:length} when var is unset, and the start time is never taken.
 __pillbox_start=

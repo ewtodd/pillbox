@@ -103,13 +103,16 @@ func nixShell() string {
 	if os.Getenv("IN_NIX_SHELL") == "" {
 		return ""
 	}
-	text := "" // nf-linux-nixos
+	// The icon keeps its space even alone: kitty draws a wide icon across the
+	// space after it, and with only the pill's padding to take it would sit
+	// half a cell right of centre.
+	text := " " // nf-linux-nixos
 	// The shell's own name, less the -env nix develop adds. The defaults,
 	// mkShell's nix-shell and nix-shell -p's shell, say nothing.
 	switch name := strings.TrimSuffix(os.Getenv("name"), "-env"); name {
 	case "", "nix-shell", "shell":
 	default:
-		text += " " + name
+		text += name
 	}
 	return text
 }
